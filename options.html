@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Digest Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="settings-shell">
+      <header>
+        <div class="settings-heading-row">
+          <div class="eyebrow">YouTube Digest</div>
+          <div
+            class="language-switch"
+            role="group"
+            aria-label="Interface language"
+            data-i18n-aria-label="languageGroupLabel"
+          >
+            <button
+              class="language-option"
+              type="button"
+              data-language="en"
+              aria-pressed="true"
+            >
+              English
+            </button>
+            <button
+              class="language-option"
+              type="button"
+              data-language="zh-CN"
+              aria-pressed="false"
+            >
+              中文
+            </button>
+          </div>
+        </div>
+        <h1 data-i18n="heading">Bring your own API keys</h1>
+        <p class="lede" data-i18n="lede">
+          Keys stay in this Chrome profile and are sent only to Supadata and
+          DeepSeek. This open-source extension has no developer server or
+          analytics.
+        </p>
+      </header>
+
+      <form id="settingsForm">
+        <section class="card">
+          <h2 data-i18n="transcriptProvider">Transcript provider</h2>
+          <label for="supadataApiKey" data-i18n="supadataApiKeyLabel"
+            >Supadata API key</label
+          >
+          <input
+            id="supadataApiKey"
+            name="supadataApiKey"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste your Supadata key"
+          />
+          <p class="help">
+            <span data-i18n="supadataHelp"
+              >Used to fetch timestamped YouTube subtitles.</span
+            >
+            <a
+              href="https://dash.supadata.ai/auth/sign-up"
+              target="_blank"
+              rel="noreferrer"
+              data-i18n="supadataLink"
+              >Create a Supadata account and key</a
+            ><span data-i18n="supadataHelpSuffix"
+              >. Supadata generates the key during onboarding.</span
+            >
+          </p>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="aiProvider">AI provider</h2>
+          <div
+            class="provider-summary"
+            aria-label="Supported AI provider"
+            data-i18n-aria-label="providerSummaryLabel"
+          >
+            <span class="provider-name">DeepSeek V4 Flash</span>
+            <span class="provider-badge" data-i18n="providerBadge"
+              >Supported in this version</span
+            >
+          </div>
+
+          <label for="aiApiKey" data-i18n="deepseekApiKeyLabel"
+            >DeepSeek API key</label
+          >
+          <input
+            id="aiApiKey"
+            name="aiApiKey"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste your DeepSeek key"
+          />
+          <p class="help">
+            <span data-i18n="deepseekHelp"
+              >YouTube Digest uses DeepSeek V4 Flash for overviews,
+              explanations, translation, and note polishing.</span
+            >
+            <a
+              href="https://platform.deepseek.com/api_keys"
+              target="_blank"
+              rel="noreferrer"
+              data-i18n="deepseekLink"
+              >Create a DeepSeek API key</a
+            ><span data-i18n="deepseekHelpSuffix">.</span>
+          </p>
+          <div class="privacy-note" data-i18n="privacyNote">
+            When you use AI features, DeepSeek receives the video transcript
+            and relevant video context. Review DeepSeek's terms and pricing
+            before saving.
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="learningHighlight">Learning highlight</h2>
+          <p class="help" data-i18n="learningHighlightHelp">
+            How much of the transcript gets marked up. Graded words always
+            show their level color when the difficulty is enabled.
+          </p>
+          <label class="setting-checkbox" for="highlightNonBasicInput">
+            <input
+              id="highlightNonBasicInput"
+              name="highlightNonBasic"
+              type="checkbox"
+              checked
+            />
+            <span data-i18n="highlightNonBasicLabel"
+              >Underline every non-basic word</span
+            >
+          </label>
+          <p class="help" data-i18n="highlightNonBasicHelp">
+            Adds a dashed underline to English words outside the everyday-basic
+            list, so words you may not know stand out at a glance. Turn it off
+            to highlight only graded words.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="learningSettings">Learning settings</h2>
+
+          <label data-i18n="targetExamLabel">Target exam</label>
+          <div
+            class="segmented-group"
+            role="group"
+            aria-label="Target exam"
+            data-i18n-aria-label="targetExamGroupLabel"
+          >
+            <button
+              class="segmented-btn active"
+              type="button"
+              data-target-exam="ielts"
+              aria-pressed="true"
+            >
+              IELTS
+            </button>
+            <button
+              class="segmented-btn"
+              type="button"
+              data-target-exam="cet6"
+              aria-pressed="false"
+            >
+              CET6
+            </button>
+            <button
+              class="segmented-btn"
+              type="button"
+              data-target-exam="cet4"
+              aria-pressed="false"
+            >
+              CET4
+            </button>
+            <button
+              class="segmented-btn"
+              type="button"
+              data-target-exam="spoken"
+              aria-pressed="false"
+            >
+              <span data-i18n="targetExamSpoken">Spoken</span>
+            </button>
+          </div>
+          <p class="help" data-i18n="targetExamHelp">
+            The exam whose vocabulary matters most to you. Graded words still
+            keep their level colors in the transcript regardless.
+          </p>
+
+          <label data-i18n="difficultyLabel">Highlight difficulty levels</label>
+          <div
+            class="checkbox-group"
+            role="group"
+            aria-label="Highlight difficulty"
+            data-i18n-aria-label="difficultyGroupLabel"
+          >
+            <label class="setting-checkbox" for="difficultyCet4">
+              <input
+                id="difficultyCet4"
+                name="difficulty"
+                type="checkbox"
+                value="cet4"
+              />
+              <span>CET4</span>
+            </label>
+            <label class="setting-checkbox" for="difficultyCet6">
+              <input
+                id="difficultyCet6"
+                name="difficulty"
+                type="checkbox"
+                value="cet6"
+              />
+              <span>CET6</span>
+            </label>
+            <label class="setting-checkbox" for="difficultyIelts">
+              <input
+                id="difficultyIelts"
+                name="difficulty"
+                type="checkbox"
+                value="ielts"
+              />
+              <span>IELTS</span>
+            </label>
+            <label class="setting-checkbox" for="difficultySpoken">
+              <input
+                id="difficultySpoken"
+                name="difficulty"
+                type="checkbox"
+                value="spoken"
+              />
+              <span data-i18n="difficultySpoken">Spoken</span>
+            </label>
+          </div>
+          <p class="help" data-i18n="difficultyHelp">
+            Which graded levels get their level color in the transcript.
+            Clearing every level keeps all four highlighted.
+          </p>
+
+          <label data-i18n="displayLabel">Show in word cards</label>
+          <div
+            class="checkbox-group"
+            role="group"
+            aria-label="Show in word cards"
+            data-i18n-aria-label="displayGroupLabel"
+          >
+            <label class="setting-checkbox" for="displayPhonetic">
+              <input
+                id="displayPhonetic"
+                data-display-key="phonetic"
+                type="checkbox"
+              />
+              <span data-i18n="displayPhonetic">Phonetic</span>
+            </label>
+            <label class="setting-checkbox" for="displayPartOfSpeech">
+              <input
+                id="displayPartOfSpeech"
+                data-display-key="partOfSpeech"
+                type="checkbox"
+              />
+              <span data-i18n="displayPartOfSpeech">Part of speech</span>
+            </label>
+            <label class="setting-checkbox" for="displayCollocations">
+              <input
+                id="displayCollocations"
+                data-display-key="collocations"
+                type="checkbox"
+              />
+              <span data-i18n="displayCollocations">Collocations</span>
+            </label>
+            <label class="setting-checkbox" for="displayExampleSentences">
+              <input
+                id="displayExampleSentences"
+                data-display-key="exampleSentences"
+                type="checkbox"
+              />
+              <span data-i18n="displayExampleSentences">Example sentences</span>
+            </label>
+          </div>
+          <p class="help" data-i18n="displayHelp">
+            Which sections appear when you review a word. Choosing fewer keeps
+            the word cards compact.
+          </p>
+        </section>
+
+        <div class="form-actions">
+          <button class="primary" type="submit" data-i18n="saveSettings">
+            Save settings
+          </button>
+          <span id="saveStatus" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+
+      <details class="card customization-card">
+        <summary class="customization-summary">
+          <span class="customization-summary-copy">
+            <span class="eyebrow" data-i18n="localRemix">Local remix</span>
+            <span class="customization-title" data-i18n="customizationTitle"
+              >Want to use another AI model?</span
+            >
+            <span
+              class="customization-purpose"
+              data-i18n="customizationPurpose"
+              >Edit and copy a safe prompt for your coding agent</span
+            >
+          </span>
+          <span class="agent-badge" data-i18n="agentBadge"
+            >Coding agent ready</span
+          >
+        </summary>
+        <div class="customization-content">
+          <p class="help customization-intro" data-i18n="customizationIntro">
+            You can edit the prompt directly. Complete these three steps before
+            copying:
+          </p>
+          <ol class="customization-steps">
+            <li data-i18n="customizationStepFolder">
+              Open the extracted YouTube Digest project folder in your coding
+              agent.
+            </li>
+            <li data-i18n="customizationStepReplace">
+              Replace [PROVIDER] and [MODEL] with the service and model you want
+              to use.
+            </li>
+            <li data-i18n="customizationStepKeys">
+              Never include API keys in the prompt or chat. Enter them yourself
+              after the code is ready.
+            </li>
+          </ol>
+          <label for="customizationPrompt" data-i18n="customizationPromptLabel"
+            >Editable customization prompt</label
+          >
+          <div
+            id="customizationPromptReminder"
+            class="prompt-reminder"
+            role="note"
+            aria-label="Prompt reminder"
+            data-i18n-aria-label="customizationReminderLabel"
+          >
+            <span data-i18n="customizationReminder"
+              >Before copying, replace [PROVIDER] and [MODEL] with the provider
+              and model you want to use.</span
+            >
+          </div>
+          <textarea id="customizationPrompt" rows="12" aria-describedby="customizationPromptReminder">Customize this local YouTube Digest workspace to use [PROVIDER] with [MODEL]. Work only in the current workspace. Before editing, verify that it contains manifest.json and that the manifest name is YouTube Digest. If verification fails, stop and ask me to open the extracted YouTube Digest project folder in my coding agent. Do not search other folders, edit a guessed copy, assume an installation path, or claim Chrome can reveal the absolute OS source path. Update the provider's API endpoint, request format, and minimum Chrome host permissions. Preserve bring-your-own-key and local Chrome storage. Never put API keys in source code, commits, logs, screenshots, this prompt, or chat; after the code is ready, tell me where to enter the key myself. Keep DeepSeek-only request fields and retry behavior isolated to DeepSeek. Handle provider-specific rules separately so one provider does not affect another. Update README.md, README.zh-CN.md, PRIVACY.md, SECURITY.md, and tests. Run npm test, npm run check, and npm run package. Then explain how to reload the unpacked extension and test it on a real YouTube video.</textarea>
+          <div class="copy-actions">
+            <button
+              id="copyCustomizationPromptBtn"
+              type="button"
+              data-i18n="copyCustomizationPrompt"
+            >
+              Copy edited prompt
+            </button>
+            <span id="copyStatus" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </details>
+
+      <section class="card data-card">
+        <h2 data-i18n="localData">Local data</h2>
+        <p class="help" data-i18n="localDataHelp">
+          Digests, translations, and notes are stored only in this Chrome
+          profile. You can remove them at any time.
+        </p>
+        <div class="data-actions">
+          <button id="clearCacheBtn" type="button" data-i18n="clearCache">
+            Clear cached digests
+          </button>
+          <button id="clearLibraryBtn" type="button" data-i18n="clearLibrary">
+            Clear learning library
+          </button>
+          <button
+            id="resetBtn"
+            class="danger"
+            type="button"
+            data-i18n="resetData"
+          >
+            Reset extension data
+          </button>
+        </div>
+        <span id="dataStatus" role="status" aria-live="polite"></span>
+      </section>
+
+      <footer data-i18n-html="footer">
+        Read <a href="PRIVACY.md" target="_blank">PRIVACY.md</a> in the
+        repository for the complete data-flow description.
+      </footer>
+    </main>
+
+    <script src="settings.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>学习库 · YouTube Digest</title>
+    <link rel="stylesheet" href="study.css" />
+  </head>
+  <body>
+    <main class="study-shell">
+      <header class="study-header">
+        <div class="eyebrow">YouTube Digest</div>
+        <h1>学习库</h1>
+        <p class="lede">
+          集中复习你收藏的单词、短语、句子和表达。数据只保存在本机 Chrome，
+          打开这个页面不会触发任何 AI 请求。
+        </p>
+      </header>
+
+      <div class="study-toolbar">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="搜索单词、句子或释义…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="搜索学习库"
+        />
+        <div class="library-export">
+          <button class="enhance-btn" id="exportCsvBtn" type="button">
+            导出 CSV
+          </button>
+          <button class="enhance-btn" id="exportMarkdownBtn" type="button">
+            导出 Markdown
+          </button>
+          <button class="enhance-btn" id="exportAnkiBtn" type="button">
+            导出 Anki
+          </button>
+        </div>
+      </div>
+
+      <div class="filters-card">
+        <div class="filter-group" role="group" aria-label="类型">
+          <div class="filter-group-label">类型</div>
+          <div class="filter-group-buttons">
+            <button class="filter-btn active" data-filter-type="" aria-pressed="true">
+              全部
+            </button>
+            <button class="filter-btn" data-filter-type="word" aria-pressed="false">
+              单词
+            </button>
+            <button class="filter-btn" data-filter-type="phrase" aria-pressed="false">
+              短语
+            </button>
+            <button class="filter-btn" data-filter-type="sentence" aria-pressed="false">
+              句子
+            </button>
+            <button class="filter-btn" data-filter-type="expression" aria-pressed="false">
+              表达
+            </button>
+          </div>
+        </div>
+        <div class="filter-group" role="group" aria-label="难度">
+          <div class="filter-group-label">难度</div>
+          <div class="filter-group-buttons">
+            <button class="filter-btn active" data-filter-level="" aria-pressed="true">
+              全部
+            </button>
+            <button class="filter-btn" data-filter-level="cet4" aria-pressed="false">
+              CET4
+            </button>
+            <button class="filter-btn" data-filter-level="cet6" aria-pressed="false">
+              CET6
+            </button>
+            <button class="filter-btn" data-filter-level="ielts" aria-pressed="false">
+              IELTS
+            </button>
+            <button class="filter-btn" data-filter-level="spoken" aria-pressed="false">
+              口语
+            </button>
+          </div>
+        </div>
+        <div class="filter-group" role="group" aria-label="掌握状态">
+          <div class="filter-group-label">掌握状态</div>
+          <div class="filter-group-buttons">
+            <button class="filter-btn active" data-filter-mastery="" aria-pressed="true">
+              全部
+            </button>
+            <button class="filter-btn" data-filter-mastery="pending" aria-pressed="false">
+              待复习
+            </button>
+            <button class="filter-btn" data-filter-mastery="learning" aria-pressed="false">
+              已掌握
+            </button>
+            <button class="filter-btn" data-filter-mastery="mastered" aria-pressed="false">
+              熟练
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="library-summary" id="librarySummary"></div>
+      <div id="libraryList"></div>
+    </main>
+
+    <script src="settings.js"></script>
+    <script src="data/wordlists.js"></script>
+    <script src="library-store.js"></script>
+    <script src="exporters.js"></script>
+    <script src="study.js"></script>
+  </body>
+</html>

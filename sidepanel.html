@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Digest</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <!-- HEADER -->
+    <!-- Note: the panel's own "YouTube Digest" title is shown by Chrome's side-panel
+         title bar, so we don't repeat a logo here. -->
+    <div class="header">
+      <div class="header-top">
+        <!-- Video info -->
+        <div class="video-info" id="videoInfo" style="display: none">
+          <div class="video-title" id="videoTitle"></div>
+          <div class="video-channel" id="videoChannel"></div>
+        </div>
+        <button
+          class="settings-btn"
+          id="settingsBtn"
+          type="button"
+          title="Open YouTube Digest settings"
+          aria-label="Open YouTube Digest settings"
+        >
+          Settings
+        </button>
+      </div>
+
+      <!-- Tab navigation -->
+      <div class="tabs" id="tabsNav" style="display: none">
+        <button class="tab active" data-tab="transcript">字幕</button>
+        <button class="tab" data-tab="video-study">本片学习</button>
+        <button class="tab" data-tab="library">学习库</button>
+        <button class="tab" data-tab="overview">总览</button>
+      </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="content" id="contentArea">
+      <!-- WELCOME STATE -->
+      <div id="welcomeState" class="welcome-container">
+        <div class="welcome-icon">&#9655;</div>
+        <div class="welcome-title">Ready to Digest</div>
+        <div class="welcome-desc">
+          Navigate to a YouTube video and click the extension icon to get an
+          AI-powered digest.
+        </div>
+      </div>
+
+      <!-- LOADING STATE -->
+      <div id="loadingState" style="display: none">
+        <div class="loading-container">
+          <div class="loading-bar"></div>
+          <div class="loading-text" id="loadingText">Fetching transcript</div>
+          <div class="loading-subtext" id="loadingSubtext">
+            Extracting captions from video...
+          </div>
+        </div>
+      </div>
+
+      <!-- ERROR STATE -->
+      <div id="errorState" style="display: none">
+        <div class="error-container">
+          <div class="error-icon">&#9888;</div>
+          <div class="error-title" id="errorTitle">Error</div>
+          <div class="error-message" id="errorMessage">
+            Something went wrong.
+          </div>
+          <button class="error-btn" id="errorBtn">Try Again</button>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div id="resultsState" style="display: none">
+        <!-- TAB: Transcript (default - no LLM required) -->
+        <div class="tab-panel active" data-panel="transcript">
+          <div class="section">
+            <div class="section-header transcript-section-header">
+              <div class="transcript-header-main">
+                <div class="section-title-wrap">
+                  <div class="section-title">Full Transcript</div>
+                </div>
+                <div
+                  class="transcript-mode-control"
+                  id="transcriptModeControl"
+                  role="group"
+                  aria-label="Transcript language"
+                >
+                  <button
+                    class="transcript-mode-btn active"
+                    type="button"
+                    data-transcript-mode="original"
+                    aria-pressed="true"
+                  >Original</button>
+                  <button
+                    class="transcript-mode-btn"
+                    type="button"
+                    data-transcript-mode="zh"
+                    aria-pressed="false"
+                  >中文</button>
+                  <button
+                    class="transcript-mode-btn"
+                    type="button"
+                    data-transcript-mode="bilingual"
+                    aria-pressed="false"
+                  >双语</button>
+                  <span
+                    class="translation-spinner"
+                    id="langSpinner"
+                    aria-label="Translating"
+                  ></span>
+                </div>
+              </div>
+              <div class="transcript-actions">
+                <button class="enhance-btn" id="copyTranscriptBtn">Copy</button>
+                <button class="enhance-btn" id="exportTranscriptBtn">
+                  Export
+                </button>
+              </div>
+            </div>
+            <div id="transcriptList"></div>
+          </div>
+        </div>
+
+        <!-- TAB: Overview (chapters + key quotes) - requires LLM -->
+        <div class="tab-panel" data-panel="overview">
+          <!-- Chapters -->
+          <div class="section">
+            <div class="section-title">Chapters</div>
+            <ul class="chapter-list" id="chapterList">
+              <li
+                class="chapter-item"
+                style="
+                  color: var(--text-muted);
+                  cursor: default;
+                  border-color: var(--border);
+                "
+              >
+                Chapters will appear here
+              </li>
+            </ul>
+          </div>
+
+          <!-- Key Quotes -->
+          <div class="section">
+            <div class="section-title">Key Quotes</div>
+            <div id="quotesList">
+              <div
+                class="quote-item"
+                style="
+                  color: var(--text-muted);
+                  border-left-color: var(--border);
+                  cursor: default;
+                "
+              >
+                <div class="quote-text" style="font-style: normal">
+                  Quotes will be extracted when you view this tab...
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: 本片学习 (expressions, sentences and words collected from this video) -->
+        <div class="tab-panel" data-panel="video-study">
+          <div class="section">
+            <div class="section-header">
+              <div class="section-title">本片学习</div>
+              <button class="enhance-btn" id="snapshotBtn" type="button">
+                生成表达快照
+              </button>
+            </div>
+            <p class="snapshot-hint" id="snapshotHint">
+              点字幕里的单词收藏或学这句；也可以让 AI 从本片字幕里挑出值得学的表达，预览后再导入。
+            </p>
+            <div id="snapshotPreview"></div>
+            <div class="study-summary" id="videoStudySummary"></div>
+            <div id="videoStudyList"></div>
+          </div>
+        </div>
+
+        <!-- TAB: 学习库 (the unified learning library, filterable + exportable) -->
+        <div class="tab-panel" data-panel="library">
+          <div class="section">
+            <div class="section-header">
+              <div class="section-title">学习库</div>
+              <div class="segmented-filter" role="group" aria-label="学习库范围">
+                <button
+                  class="enhance-btn active"
+                  id="libraryScopeAll"
+                  aria-pressed="true"
+                >
+                  全部
+                </button>
+                <button
+                  class="enhance-btn"
+                  id="libraryScopeVideo"
+                  aria-pressed="false"
+                >
+                  本视频
+                </button>
+              </div>
+            </div>
+            <div class="library-filters">
+              <div class="filter-group" role="group" aria-label="类型">
+                <button class="filter-btn active" data-filter-type="">全部</button>
+                <button class="filter-btn" data-filter-type="word">单词</button>
+                <button class="filter-btn" data-filter-type="phrase">短语</button>
+                <button class="filter-btn" data-filter-type="sentence">句子</button>
+                <button class="filter-btn" data-filter-type="expression">表达</button>
+              </div>
+              <div class="filter-group" role="group" aria-label="难度">
+                <button class="filter-btn active" data-filter-level="">全部</button>
+                <button class="filter-btn" data-filter-level="cet4">CET4</button>
+                <button class="filter-btn" data-filter-level="cet6">CET6</button>
+                <button class="filter-btn" data-filter-level="ielts">IELTS</button>
+                <button class="filter-btn" data-filter-level="spoken">口语</button>
+              </div>
+              <div class="filter-group" role="group" aria-label="掌握状态">
+                <button class="filter-btn active" data-filter-mastery="">
+                  全部
+                </button>
+                <button class="filter-btn" data-filter-mastery="pending">
+                  待复习
+                </button>
+                <button class="filter-btn" data-filter-mastery="learning">
+                  已掌握
+                </button>
+                <button class="filter-btn" data-filter-mastery="mastered">
+                  熟练
+                </button>
+              </div>
+            </div>
+            <div class="library-export">
+              <button class="enhance-btn" id="exportCsvBtn" type="button">
+                导出 CSV
+              </button>
+              <button class="enhance-btn" id="exportMarkdownBtn" type="button">
+                导出 Markdown
+              </button>
+              <button class="enhance-btn" id="exportAnkiBtn" type="button">
+                导出 Anki
+              </button>
+              <button class="enhance-btn" id="openStudyPageBtn" type="button">
+                打开全屏学习页
+              </button>
+            </div>
+            <div class="library-summary" id="librarySummary"></div>
+            <div id="libraryList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auto-scroll follow button — appears when user scrolls away from playback position -->
+    <button
+      class="follow-playback-btn"
+      id="followPlaybackBtn"
+      style="display: none"
+    >
+      Follow playback
+    </button>
+
+    <!-- Word lookup popup — instant local gloss, async dictionary, on-demand AI -->
+    <div
+      id="wordLookupPopup"
+      class="word-lookup-overlay"
+      style="display: none"
+      role="dialog"
+      aria-label="单词查询"
+    >
+      <div class="word-lookup-card">
+        <div class="word-lookup-header">
+          <div class="word-lookup-title">
+            <span class="word-lookup-word" id="wordLookupWord"></span>
+            <span class="word-lookup-levels" id="wordLookupLevels"></span>
+            <span class="word-lookup-phonetic" id="wordLookupPhonetic"></span>
+          </div>
+          <button
+            class="word-lookup-close"
+            id="wordLookupClose"
+            type="button"
+            aria-label="关闭"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="word-lookup-body" id="wordLookupBody"></div>
+        <div class="word-lookup-actions">
+          <button class="enhance-btn" id="wordLookupSaveBtn" type="button">
+            收藏
+          </button>
+          <button class="enhance-btn" id="wordLookupDeepDiveBtn" type="button">
+            AI 深挖
+          </button>
+          <button class="enhance-btn" id="wordLookupStudyBtn" type="button">
+            学这句
+          </button>
+        </div>
+        <div class="word-lookup-section" id="wordLookupDeepDiveSection"></div>
+        <div class="word-lookup-section" id="wordLookupStudySection"></div>
+      </div>
+    </div>
+
+    <script src="settings.js"></script>
+    <script src="data/wordlists.js"></script>
+    <script src="data/basic-words.js"></script>
+    <script src="data/glossary.js"></script>
+    <script src="library-store.js"></script>
+    <script src="exporters.js"></script>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>
