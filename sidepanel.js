@@ -455,6 +455,11 @@ function setupEventListeners() {
     generateExpressionSnapshot();
   });
 
+  // Topic extension for the current video
+  document.getElementById("topicBtn")?.addEventListener("click", () => {
+    generateTopicExtension();
+  });
+
   // Capture-phase word clicks — the span is seen before the row seek handler
   setupWordClickInterception();
 }
@@ -738,6 +743,7 @@ function renderAnalysisResults(analysis) {
     div.dataset.seconds = quote.timestampSeconds;
     div.innerHTML = `
       <div class="quote-text">${escapeHtml(quote.quote)}</div>
+      ${quote.zh ? `<div class="quote-zh">${escapeHtml(quote.zh)}</div>` : ""}
       <div class="quote-meta">
         <span class="quote-timestamp">${escapeHtml(quote.timestamp)}</span>
         <div class="quote-actions">
@@ -908,6 +914,9 @@ function renderTranscript() {
 
   // Start tracking video playback for auto-scroll
   startPlaybackTracking();
+
+  // Apply saved-library marks (green checkmarks / phrase highlights) async.
+  markSavedLibraryInTranscript();
 }
 
 function copyTranscript() {
@@ -1236,11 +1245,12 @@ function setupExplainFeature() {
   const tooltip = document.createElement("div");
   tooltip.id = "explainTooltip";
   tooltip.className = "explain-tooltip";
-  tooltip.innerHTML = `<button class="explain-btn">💡 Explain</button>`;
+  tooltip.innerHTML = `<button class="selection-save-btn">收藏</button><button class="explain-btn">💡 Explain</button>`;
   tooltip.style.display = "none";
   document.body.appendChild(tooltip);
 
   let selectedText = "";
+  let selectedTimestampSeconds = 0;
 
   // Interacting with Explain must preserve the transcript selection and stay
   // isolated from document/row click behavior.
@@ -1266,6 +1276,12 @@ function setupExplainFeature() {
     // Allow any selection length (removed 10+ char requirement)
     if (text.length > 0 && isInTranscript) {
       selectedText = text;
+      const anchorEl =
+        selection.anchorNode?.nodeType === 1
+          ? selection.anchorNode
+          : selection.anchorNode?.parentElement;
+      selectedTimestampSeconds =
+        Number(anchorEl?.closest?.(".transcript-entry")?.dataset?.seconds) || 0;
 
       // Position the tooltip near the selection
       const range = selection.getRangeAt(0);
@@ -1297,6 +1313,97 @@ function setupExplainFeature() {
       tooltip.style.display = "none";
       await showExplanation(selectedText);
     });
+
+  // Handle save-to-library button click
+  tooltip
+    .querySelector(".selection-save-btn")
+    .addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!selectedText) return;
+
+      tooltip.style.display = "none";
+      await saveSelectedText(selectedText, selectedTimestampSeconds);
+    });
+}
+
+/**
+ * Classifies selected transcript text into a library item type:
+ * one word -> "word", a short group of words -> "phrase", anything long
+ * enough or sentence-ending -> "sentence".
+ */
+function classifySelectedText(text) {
+  const trimmed = String(text || "").trim();
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  if (words.length === 1) return "word";
+  if (words.length >= 6 || /[.!?]["'”’)]?\s*$/.test(trimmed)) return "sentence";
+  return "phrase";
+}
+
+/**
+ * Saves text selected in the transcript into the learning library as a
+ * word, phrase, or sentence. Single words prefer the instant offline gloss
+ * and the dictionary API for phonetic and definitions; phrases and
+ * sentences get a Chinese meaning from the free translation API. Silent and
+ * zero-cost on every failure path, and never duplicates an existing item.
+ */
+async function saveSelectedText(text, seconds, videoId = currentVideoId) {
+  if (!videoId) return { success: false };
+  const type = classifySelectedText(text);
+  if (!type) return { success: false };
+
+  const items = await YTD_LIBRARY.store().getByVideo(videoId);
+  const existing = items.find(
+    (it) => it.type === type && it.text === String(text).trim(),
+  );
+  if (existing) {
+    await refreshStudyViews();
+    return { success: true, existing: true };
+  }
+
+  let zh = "";
+  let phonetic = "";
+  let definitions = [];
+  if (type === "word") {
+    const entry = lookupEntry(String(text).toLowerCase());
+    if (entry?.z) zh = entry.z;
+    const lookup = await chrome.runtime.sendMessage({
+      action: "lookupWord",
+      word: String(text).trim(),
+    });
+    if (lookup?.success) {
+      phonetic = lookup.result.phonetic || "";
+      definitions = Array.isArray(lookup.result.definitions)
+        ? lookup.result.definitions
+        : [];
+    }
+  }
+  if (!zh) {
+    const translated = await chrome.runtime.sendMessage({
+      action: "translateWordZh",
+      word: String(text).trim(),
+    });
+    zh = translated?.success && translated.translation ? translated.translation : "";
+  }
+
+  const result = await YTD_LIBRARY.store().addItem({
+    type,
+    word: type === "word" ? String(text).trim().toLowerCase() : "",
+    text: String(text).trim(),
+    zh,
+    phonetic,
+    definitions,
+    source: makeSource(
+      videoId,
+      currentVideoTitle,
+      currentChannelName,
+      Number(seconds) || 0,
+    ),
+  });
+  await refreshStudyViews();
+  markSavedLibraryInTranscript();
+  return { success: true, item: result.item };
 }
 
 /**
@@ -1673,17 +1780,87 @@ function highlightWordInSentence(sentence, word) {
 }
 
 /**
+ * Finds the first saved phrase that appears in `text`, requiring word
+ * boundaries so "cozy" does not match inside "cozier". Returns
+ * { start, end, phraseIndex } or null. Case-insensitive.
+ */
+function findPhraseMatch(text, phrases) {
+  const source = String(text || "");
+  if (!source || !Array.isArray(phrases) || !phrases.length) return null;
+  const lower = source.toLowerCase();
+  for (let i = 0; i < phrases.length; i++) {
+    const phrase = String(phrases[i] || "").trim().toLowerCase();
+    if (!phrase) continue;
+    let index = lower.indexOf(phrase);
+    while (index !== -1) {
+      const beforeOk =
+        index === 0 || !/[A-Za-z0-9]/.test(source[index - 1]);
+      const end = index + phrase.length;
+      const afterOk = end >= source.length || !/[A-Za-z0-9]/.test(source[end]);
+      if (beforeOk && afterOk) {
+        return { start: index, end, phraseIndex: i };
+      }
+      index = lower.indexOf(phrase, index + 1);
+    }
+  }
+  return null;
+}
+
+/**
+ * Reduces library items for the current video into the saved-marks shape
+ * decorateSegmentCopy understands: lowercased saved words plus the raw text
+ * of saved phrases. Sentences are deliberately not marked (they would light
+ * up whole lines).
+ */
+function buildSavedMarks(items) {
+  const list = Array.isArray(items) ? items : [];
+  return {
+    phrases: list
+      .filter((it) => it?.type === "phrase" && it?.text)
+      .map((it) => it.text),
+    words: new Set(
+      list
+        .filter((it) => it?.type === "word" && it?.word)
+        .map((it) => it.word.toLowerCase()),
+    ),
+  };
+}
+
+/**
+ * Strips saved marks and word spans back to plain text so decorateSegmentCopy
+ * can re-run idempotently (mode switches, library refreshes). The green
+ * checkmark itself is a CSS pseudo-element, so it never appears in textContent.
+ */
+function resetSegmentDecoration(target) {
+  target.querySelectorAll(".ytd-word").forEach((wordEl) => {
+    const parent = wordEl.parentNode;
+    parent.insertBefore(document.createTextNode(wordEl.textContent), wordEl);
+    parent.removeChild(wordEl);
+  });
+  target.querySelectorAll(".ytd-saved-phrase").forEach((phraseEl) => {
+    const parent = phraseEl.parentNode;
+    while (phraseEl.firstChild) {
+      parent.insertBefore(phraseEl.firstChild, phraseEl);
+    }
+    parent.removeChild(phraseEl);
+  });
+}
+
+/**
  * Wraps every English word in a transcript row in a clickable .ytd-word span.
  * highlightClassesForWord decides the highlight: graded words matching an
  * enabled difficulty get the "hard word" treatment, words outside the
  * everyday-basic list get a subtle underline when non-basic highlighting is
  * on. Only text nodes are touched, so <i>/<b>/<br> subtitle markup and
- * translation rows survive.
+ * translation rows survive. When `saved` (from buildSavedMarks) is passed,
+ * saved phrases are wrapped green as a whole and saved words get a checkmark.
+ * Idempotent: existing marks are stripped first, so re-decoration is safe.
  */
 function decorateSegmentCopy(
   rowEl,
   enabledLevels,
   highlightNonBasic = shouldHighlightNonBasic(),
+  saved = null,
 ) {
   if (!rowEl) return;
   const target =
@@ -1691,6 +1868,40 @@ function decorateSegmentCopy(
     rowEl.querySelector(".transcript-text");
   if (!target) return;
 
+  resetSegmentDecoration(target);
+
+  const savedPhrases = saved?.phrases || [];
+  const savedWords = saved?.words || new Set();
+
+  // Pass 1: wrap saved phrases that sit inside a single text node. A phrase
+  // split across subtitle markup is left alone; subtitle text is usually a
+  // plain run, so the common case is covered.
+  if (savedPhrases.length) {
+    const phraseWalker = document.createTreeWalker(
+      target,
+      NodeFilter.SHOW_TEXT,
+    );
+    const phraseTextNodes = [];
+    while (phraseWalker.nextNode()) phraseTextNodes.push(phraseWalker.currentNode);
+    for (const node of phraseTextNodes) {
+      if (node.parentElement?.classList.contains("ytd-saved-phrase")) continue;
+      const match = findPhraseMatch(node.nodeValue, savedPhrases);
+      if (!match) continue;
+      const wrapper = document.createElement("span");
+      wrapper.className = "ytd-saved-phrase";
+      wrapper.textContent = node.nodeValue.slice(match.start, match.end);
+      const before = document.createTextNode(
+        node.nodeValue.slice(0, match.start),
+      );
+      const after = document.createTextNode(node.nodeValue.slice(match.end));
+      node.parentNode.insertBefore(after, node);
+      node.parentNode.insertBefore(wrapper, node);
+      node.parentNode.insertBefore(before, node);
+      node.parentNode.removeChild(node);
+    }
+  }
+
+  // Pass 2: wrap every word. This walker descends into the phrase spans too.
   const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
   const textNodes = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode);
@@ -1717,6 +1928,9 @@ function decorateSegmentCopy(
         : "ytd-word";
       span.dataset.word = token.word;
       span.textContent = token.word;
+      if (savedWords.has(token.word.toLowerCase())) {
+        span.classList.add("ytd-word--saved");
+      }
       pieces.push(span);
       cursor = token.end;
     }
@@ -1725,6 +1939,30 @@ function decorateSegmentCopy(
     }
     node.replaceWith(...pieces);
   }
+}
+
+/**
+ * Re-applies saved-library marks to every transcript row for the current
+ * video: saved words get a green checkmark + hover tooltip, saved phrases are
+ * wrapped in a green highlight. Loads the library asynchronously and re-runs
+ * decoration, so it is safe to call after a save or a re-render.
+ */
+async function markSavedLibraryInTranscript() {
+  if (!currentVideoId) return;
+  let items = [];
+  try {
+    items = await YTD_LIBRARY.store().getByVideo(currentVideoId);
+  } catch (error) {
+    debugLog("Failed to load library for transcript marks:", error);
+    return;
+  }
+  const saved = buildSavedMarks(items);
+  const levels = getEnabledLevels();
+  const highlightNonBasic = shouldHighlightNonBasic();
+  document.querySelectorAll(".transcript-entry").forEach((row) => {
+    if (!row.isConnected) return;
+    decorateSegmentCopy(row, levels, highlightNonBasic, saved);
+  });
 }
 
 /**
@@ -2040,6 +2278,7 @@ async function saveLookupWord() {
   state.itemId = result.item.id;
   flashWordButton("wordLookupSaveBtn", "已收藏 ✓");
   await refreshStudyViews();
+  markSavedLibraryInTranscript();
 }
 
 async function runLookupDeepDive() {
@@ -2286,6 +2525,7 @@ function renderLibraryItemCard(item, showVideoTitle) {
       event.stopPropagation();
       await YTD_LIBRARY.store().removeItem(item.id);
       await refreshStudyViews();
+      markSavedLibraryInTranscript();
     });
   const sourceEl = card.querySelector(".library-item-source");
   if (sourceEl) {
@@ -2425,6 +2665,169 @@ async function importSnapshotExpressions(rows, box, button) {
 
 function flashSnapshotMessage(message) {
   const preview = document.getElementById("snapshotPreview");
+  if (!preview) return;
+  preview.innerHTML = `<div class="study-error">${escapeHtml(message)}</div>`;
+}
+
+// --- 主题拓展 ---
+
+async function generateTopicExtension() {
+  if (!currentTranscriptTimestamped) {
+    flashTopicMessage("先加载字幕才能生成主题拓展。");
+    return;
+  }
+  const button = document.getElementById("topicBtn");
+  const preview = document.getElementById("topicPreview");
+  button.disabled = true;
+  preview.innerHTML =
+    '<div class="study-loading"><div class="loading-bar"></div><span>正在分析主题并拓展学习内容…</span></div>';
+  const result = await chrome.runtime.sendMessage({
+    action: "generateTopicExtension",
+    transcriptText: currentTranscriptTimestamped,
+    videoTitle: currentVideoTitle,
+    channelName: currentChannelName,
+  });
+  button.disabled = false;
+  if (!result?.success) {
+    preview.innerHTML = `<div class="study-error">${escapeHtml(
+      result?.message || result?.error || "生成失败",
+    )}</div>`;
+    return;
+  }
+  const ext = result.topicExtension;
+  if (!ext) {
+    preview.innerHTML =
+      '<div class="study-error">没有生成出可用内容，请重试。</div>';
+    return;
+  }
+  await renderTopicPreview(ext);
+}
+
+async function renderTopicPreview(ext) {
+  const preview = document.getElementById("topicPreview");
+  const items = await YTD_LIBRARY.store().getAll();
+  const existing = new Set(
+    items
+      .filter((item) => item.source?.videoId === currentVideoId)
+      .map((item) => String(item.word || item.text || "").toLowerCase()),
+  );
+
+  preview.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "snapshot-preview";
+  const topicLabel = ext.topicEn
+    ? `${ext.topic} · ${ext.topicEn}`
+    : ext.topic;
+  const title = document.createElement("div");
+  title.className = "snapshot-preview-title";
+  title.textContent = `主题：${topicLabel} — 勾选要导入的`;
+  box.appendChild(title);
+
+  const groups = [
+    { key: "words", label: "词汇", rows: ext.words },
+    { key: "phrases", label: "短语", rows: ext.phrases },
+    { key: "expressions", label: "口语表达", rows: ext.expressions },
+  ];
+  const flat = [];
+
+  for (const group of groups) {
+    const rows = Array.isArray(group.rows) ? group.rows : [];
+    if (!rows.length) continue;
+    const groupTitle = document.createElement("div");
+    groupTitle.className = "topic-group-title";
+    groupTitle.textContent = group.label;
+    box.appendChild(groupTitle);
+    rows.forEach((row, index) => {
+      const text = row.word || row.phrase || row.expression || "";
+      const secondary = row.phonetic
+        ? `${row.phonetic} · ${row.zh || ""}`
+        : row.zh || "";
+      const label = document.createElement("label");
+      label.className = "snapshot-row";
+      label.innerHTML = `
+        <input type="checkbox" class="snapshot-check" data-group="${group.key}" data-index="${index}" checked>
+        <span class="snapshot-exp">${escapeHtml(text)}</span>
+        <span class="snapshot-meaning">${escapeHtml(secondary)}</span>
+      `;
+      box.appendChild(label);
+      flat.push({ group: group.key, row, index });
+    });
+  }
+
+  if (!flat.length) {
+    preview.innerHTML =
+      '<div class="study-error">主题拓展没有可用内容，请重试。</div>';
+    return;
+  }
+
+  const importButton = document.createElement("button");
+  importButton.className = "enhance-btn";
+  importButton.id = "topicImportBtn";
+  importButton.type = "button";
+  importButton.textContent = `导入选中（${flat.length}）`;
+  box.appendChild(importButton);
+  preview.appendChild(box);
+
+  box.addEventListener("change", (event) => {
+    if (event.target.classList.contains("snapshot-check")) {
+      const count = box.querySelectorAll(".snapshot-check:checked").length;
+      importButton.textContent = `导入选中（${count}）`;
+    }
+  });
+  importButton.addEventListener("click", async () => {
+    await importTopicItems(flat, box, importButton, existing);
+  });
+}
+
+async function importTopicItems(flat, box, button, existing) {
+  const selected = flat.filter((entry) => {
+    const check = box.querySelector(
+      `.snapshot-check[data-group="${entry.group}"][data-index="${entry.index}"]`,
+    );
+    return check && check.checked;
+  });
+  if (!selected.length) return;
+  button.disabled = true;
+  button.textContent = "导入中…";
+  let imported = 0;
+  for (const entry of selected) {
+    const item = entry.row;
+    const text = item.word || item.phrase || item.expression || "";
+    if (existing.has(String(text).toLowerCase())) continue;
+    const payload =
+      entry.group === "words"
+        ? {
+            type: "word",
+            word: String(item.word).toLowerCase(),
+            text: item.word,
+            zh: item.zh || "",
+            phonetic: item.phonetic || "",
+          }
+        : entry.group === "phrases"
+          ? { type: "phrase", text: item.phrase, zh: item.zh || "" }
+          : {
+              type: "expression",
+              word: item.expression,
+              text: item.context || item.expression,
+              zh: item.zh || "",
+            };
+    await YTD_LIBRARY.store().addItem({
+      ...payload,
+      source: makeSource(currentVideoId, currentVideoTitle, currentChannelName, 0),
+    });
+    imported += 1;
+  }
+  button.disabled = false;
+  button.textContent = `已导入 ${imported} 条 ✓`;
+  box
+    .querySelectorAll(".snapshot-check")
+    .forEach((check) => (check.checked = false));
+  await renderVideoStudyTab();
+  markSavedLibraryInTranscript();
+}
+
+function flashTopicMessage(message) {
+  const preview = document.getElementById("topicPreview");
   if (!preview) return;
   preview.innerHTML = `<div class="study-error">${escapeHtml(message)}</div>`;
 }
@@ -2762,6 +3165,7 @@ function renderTranscriptModeRows(segments, mode) {
   });
 
   startPlaybackTracking();
+  markSavedLibraryInTranscript();
   return rows;
 }
 
@@ -3023,4 +3427,8 @@ globalThis.__YTD_SIDEPANEL_STUDY_TESTING__ = {
   filterLibraryItems,
   highlightWordInSentence,
   escapeRegExp,
+  classifySelectedText,
+  saveSelectedText,
+  findPhraseMatch,
+  buildSavedMarks,
 };

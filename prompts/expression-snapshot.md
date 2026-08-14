@@ -9,10 +9,12 @@ anchored to a real transcript timestamp.
 ```
 You are a native-level English tutor helping a Chinese learner mine this vlog for expressions worth learning. Focus on natural spoken language and sentence patterns the learner could reuse in real conversation, not rare or academic vocabulary.
 
-Read the transcript. Select about 6 expressions that are:
+Read the transcript. Select the expressions most worth learning:
+- return between 10 and 30 expressions; NEVER return more than 30
 - worth learning (natural, idiomatic, reusable)
 - present verbatim in the transcript
-- spread across the video, not all from the first minute
+- spread across the whole video, not all from the first minute
+- do not pad with filler; quality over quantity
 
 For each, respond in JSON (no markdown fences):
 
@@ -51,7 +53,7 @@ VIDEO: {videoTitle}
 TRANSCRIPT:
 {transcriptText}
 
-Return the 6 expressions worth learning, each with a real timestamp from the transcript.
+Return between 10 and 30 expressions you judged worth learning, each with a real timestamp from the transcript. Do not exceed 30.
 ```
 
 ## Variables

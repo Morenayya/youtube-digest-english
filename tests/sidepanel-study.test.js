@@ -339,3 +339,184 @@ test("highlightClassesForWord falls back to non-basic when a level is disabled",
     [],
   );
 });
+
+// ============================================================
+// PHASE A — save selected transcript text into the learning library
+// ============================================================
+
+test("classifySelectedText returns word/phrase/sentence types", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  assert.equal(testing.classifySelectedText("love"), "word");
+  assert.equal(testing.classifySelectedText("  hello  "), "word");
+  assert.equal(testing.classifySelectedText("cozy corner"), "phrase");
+  assert.equal(testing.classifySelectedText("a really big deal"), "phrase");
+  assert.equal(
+    testing.classifySelectedText("I really love this cozy corner of the city"),
+    "sentence",
+  );
+  assert.equal(testing.classifySelectedText("No big deal."), "sentence");
+  assert.equal(testing.classifySelectedText("   "), "");
+  assert.equal(testing.classifySelectedText(""), "");
+  assert.equal(testing.classifySelectedText(undefined), "");
+  assert.equal(testing.classifySelectedText(null), "");
+});
+
+test("saveSelectedText refuses without a video id", async () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  const result = await testing.saveSelectedText("hello", 0);
+  assert.equal(result.success, false);
+});
+
+test("saveSelectedText saves a phrase with a Chinese meaning and dedupes", async () => {
+  const { testing, data, sandbox } = loadSidepanelStudyHelpers();
+  sandbox.chrome.runtime.sendMessage = async (message) => {
+    if (message.action === "translateWordZh") {
+      return { success: true, translation: "舒适角落" };
+    }
+    return {};
+  };
+
+  const first = await testing.saveSelectedText("  cozy corner ", 150, "vid1");
+  assert.equal(first.success, true);
+  assert.equal(first.existing, undefined);
+  assert.equal(first.item.type, "phrase");
+  assert.equal(first.item.text, "cozy corner");
+  assert.equal(first.item.zh, "舒适角落");
+  assert.equal(first.item.source.videoId, "vid1");
+  assert.equal(first.item.source.timestampSeconds, 150);
+  assert.equal(first.item.source.timestamp, "2:30");
+
+  // Same type + text for the same video is not saved twice.
+  const second = await testing.saveSelectedText("cozy corner", 150, "vid1");
+  assert.equal(second.success, true);
+  assert.equal(second.existing, true);
+
+  const items = data.ytd_library;
+  assert.ok(Array.isArray(items));
+  assert.equal(items.length, 1);
+});
+
+test("saveSelectedText saves a word with phonetic and definitions from the API", async () => {
+  const { testing, data, sandbox } = loadSidepanelStudyHelpers();
+  sandbox.chrome.runtime.sendMessage = async (message) => {
+    if (message.action === "lookupWord") {
+      return {
+        success: true,
+        result: {
+          phonetic: "/ˈkəʊzɪ/",
+          definitions: [{ pos: "adj", en: "warm and comfortable", zh: "舒适的" }],
+        },
+      };
+    }
+    if (message.action === "translateWordZh") {
+      return { success: true, translation: "舒适的" };
+    }
+    return {};
+  };
+
+  const result = await testing.saveSelectedText(" Cozy ", 0, "vid1");
+  assert.equal(result.success, true);
+  assert.equal(result.item.type, "word");
+  assert.equal(result.item.word, "cozy");
+  assert.equal(result.item.text, "Cozy");
+  assert.equal(result.item.phonetic, "/ˈkəʊzɪ/");
+  assert.equal(result.item.definitions.length, 1);
+  assert.ok(result.item.zh && result.item.zh.length > 0);
+  assert.equal(data.ytd_library.length, 1);
+});
+
+test("saveSelectedText stores a multi-clause selection as a sentence", async () => {
+  const { testing, data, sandbox } = loadSidepanelStudyHelpers();
+  sandbox.chrome.runtime.sendMessage = async (message) => {
+    if (message.action === "translateWordZh") {
+      return { success: true, translation: "我真的很喜欢这座城市里这个舒适的角落。" };
+    }
+    return {};
+  };
+
+  const text = "I really love this cozy corner of the city";
+  const result = await testing.saveSelectedText(text, 75, "vid1");
+  assert.equal(result.success, true);
+  assert.equal(result.item.type, "sentence");
+  assert.equal(result.item.zh, "我真的很喜欢这座城市里这个舒适的角落。");
+  assert.equal(result.item.source.timestampSeconds, 75);
+  assert.equal(data.ytd_library.length, 1);
+});
+
+// ============================================================
+// PHASE B — mark already-saved words/phrases in the transcript
+// ============================================================
+
+test("findPhraseMatch locates the first saved phrase case-insensitively", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  const first = testing.findPhraseMatch("I love my Cozy Corner here", [
+    "cozy corner",
+  ]);
+  assert.equal(first.start, 10);
+  assert.equal(first.end, 21);
+  assert.equal(first.phraseIndex, 0);
+  const second = testing.findPhraseMatch("It was no big deal, honestly", [
+    "no big deal",
+    "honestly",
+  ]);
+  assert.equal(second.start, 7);
+  assert.equal(second.end, 18);
+  assert.equal(second.phraseIndex, 0);
+  const third = testing.findPhraseMatch("I honestly love this", [
+    "no big deal",
+    "honestly",
+  ]);
+  assert.equal(third.start, 2);
+  assert.equal(third.end, 10);
+  assert.equal(third.phraseIndex, 1);
+});
+
+test("findPhraseMatch respects word boundaries", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  assert.equal(testing.findPhraseMatch("This is cozier", ["cozy"]), null);
+  assert.equal(testing.findPhraseMatch("There they go", ["the"]), null);
+  const table = testing.findPhraseMatch("on the table", ["the"]);
+  assert.equal(table.start, 3);
+  assert.equal(table.end, 6);
+  const dont = testing.findPhraseMatch("Don't worry", ["don't"]);
+  assert.equal(dont.start, 0);
+  assert.equal(dont.end, 5);
+});
+
+test("findPhraseMatch returns null for empty or unmatched input", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  assert.equal(testing.findPhraseMatch("", ["cozy"]), null);
+  assert.equal(testing.findPhraseMatch("  ", ["cozy"]), null);
+  assert.equal(testing.findPhraseMatch(undefined, ["cozy"]), null);
+  assert.equal(testing.findPhraseMatch("hello there", []), null);
+  assert.equal(testing.findPhraseMatch("hello there", null), null);
+  assert.equal(testing.findPhraseMatch("hello there", ["zzz"]), null);
+});
+
+test("buildSavedMarks extracts saved words and phrase text", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  const items = [
+    { type: "word", word: "Cozy", text: "Cozy" },
+    { type: "phrase", text: "cozy corner" },
+    { type: "sentence", text: "A whole long sentence." },
+    { type: "expression", text: "no big deal" },
+    { type: "word", word: "" },
+    { type: "phrase", text: "" },
+  ];
+  const marks = testing.buildSavedMarks(items);
+  assert.equal(Object.prototype.toString.call(marks.words), "[object Set]");
+  assert.ok(marks.words.has("cozy"));
+  assert.ok(!marks.words.has("Cozy"));
+  assert.equal(marks.words.size, 1);
+  assert.deepEqual(Array.from(marks.phrases), ["cozy corner"]);
+});
+
+test("buildSavedMarks tolerates bad input", () => {
+  const { testing } = loadSidepanelStudyHelpers();
+  const marks = testing.buildSavedMarks(null);
+  assert.equal(marks.words.size, 0);
+  assert.equal(marks.phrases.length, 0);
+  const empty = testing.buildSavedMarks([]);
+  assert.equal(empty.words.size, 0);
+  assert.equal(empty.phrases.length, 0);
+});

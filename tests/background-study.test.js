@@ -578,6 +578,114 @@ test("expression snapshot keeps only transcript-backed timestamps", async () => 
   assert.ok(fetchImpl.calls.some((url) => url.includes("expression-snapshot.md")));
 });
 
+test("expression snapshot caps the list at the configured maximum", async () => {
+  const transcript = Array.from(
+    { length: 34 },
+    (_, i) => `[0:${String(i).padStart(2, "0")}] Line ${i} here.`,
+  ).join("\n");
+  const expressions = Array.from({ length: 34 }, (_, i) => ({
+    expression: `expr ${i}`,
+    meaning: `含义${i}`,
+    context: `Line ${i} here.`,
+    timestampSeconds: i,
+    timestamp: `0:${String(i).padStart(2, "0")}`,
+  }));
+  const fetchImpl = apiFetch({
+    deepSeekBody: JSON.stringify({ expressions }),
+    dictionaryBody: [],
+  });
+  const { testing } = loadStudyHelpers({ fetchImpl });
+  const result = await testing.handleGenerateExpressionSnapshot(
+    transcript,
+    "Vlog",
+  );
+  assert.equal(result.success, true);
+  assert.equal(result.expressions.length, testing.EXPRESSION_SNAPSHOT_MAX);
+  assert.equal(testing.EXPRESSION_SNAPSHOT_MAX, 30);
+});
+
+test("normalizeTopicExtension whitelists topic words, phrases, and expressions", () => {
+  const { testing } = loadStudyHelpers();
+  const ext = testing.normalizeTopicExtension({
+    topic: "旅行",
+    topicEn: "travel",
+    words: [
+      { word: "itinerary", phonetic: "/aɪˈtɪnərəri/", zh: "行程" },
+      { word: "", phonetic: "/x/", zh: "无词" },
+      { word: "packed", zh: "挤满的" },
+      42,
+    ],
+    phrases: [
+      { phrase: "off the beaten path", zh: "小众路线" },
+      { phrase: "", zh: "空" },
+    ],
+    expressions: [
+      {
+        expression: "I'll go with your pick.",
+        zh: "听你的。",
+        context: "点菜时",
+      },
+    ],
+  });
+  assert.equal(ext.topic, "旅行");
+  assert.equal(ext.topicEn, "travel");
+  assert.equal(ext.words.length, 2);
+  assert.equal(ext.words[0].phonetic, "/aɪˈtɪnərəri/");
+  assert.equal(ext.words[1].zh, "挤满的");
+  assert.equal(ext.words[1].phonetic, "");
+  assert.equal(ext.phrases.length, 1);
+  assert.equal(ext.phrases[0].phrase, "off the beaten path");
+  assert.equal(ext.expressions.length, 1);
+  assert.equal(ext.expressions[0].zh, "听你的。");
+});
+
+test("normalizeTopicExtension returns null when nothing is usable", () => {
+  const { testing } = loadStudyHelpers();
+  assert.equal(testing.normalizeTopicExtension(null), null);
+  assert.equal(testing.normalizeTopicExtension({}), null);
+  assert.equal(testing.normalizeTopicExtension({ words: [] }), null);
+  assert.equal(testing.normalizeTopicExtension({ words: [{ word: "" }] }), null);
+});
+
+test("topic extension generates grouped words, phrases, and expressions", async () => {
+  const fetchImpl = apiFetch({
+    deepSeekBody: JSON.stringify({
+      topic: "旅行",
+      topicEn: "travel",
+      words: [
+        { word: "itinerary", phonetic: "/aɪˈtɪnərəri/", zh: "行程" },
+      ],
+      phrases: [{ phrase: "off the beaten path", zh: "小众路线" }],
+      expressions: [
+        { expression: "I'll go with your pick.", zh: "听你的。" },
+      ],
+    }),
+    dictionaryBody: [],
+  });
+  const { testing } = loadStudyHelpers({ fetchImpl });
+  const transcript =
+    "[0:00] Welcome to my travel vlog.\n[1:00] Let's plan the itinerary.";
+  const result = await testing.handleGenerateTopicExtension(
+    transcript,
+    "Trip Vlog",
+    "Channel",
+  );
+  assert.equal(result.success, true);
+  assert.equal(result.topicExtension.topic, "旅行");
+  assert.equal(result.topicExtension.words[0].word, "itinerary");
+  assert.equal(
+    result.topicExtension.phrases[0].phrase,
+    "off the beaten path",
+  );
+  assert.equal(
+    result.topicExtension.expressions[0].expression,
+    "I'll go with your pick.",
+  );
+  assert.ok(
+    fetchImpl.calls.some((url) => url.includes("topic-extension.md")),
+  );
+});
+
 test("expression snapshot rejects an empty transcript before any AI call", async () => {
   const { testing } = loadStudyHelpers({
     fetchImpl: async () => {

@@ -53,6 +53,7 @@ public_allowlist=(
   "prompts/deep-dive.md"
   "prompts/study-sentence.md"
   "prompts/expression-snapshot.md"
+  "prompts/topic-extension.md"
   "README.md"
   "README.zh-CN.md"
   "PRIVACY.md"

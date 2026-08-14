@@ -7,8 +7,11 @@ Turn every YouTube video into a resource for deep learning. YouTube Digest bring
 - Turn captions into a readable, searchable learning resource.
 - Learn languages with the original transcript, a Simplified Chinese translation, or an aligned bilingual view.
 - Highlight hard words and click any word for an instant meaning, pronunciation, and level.
-- Build understanding with an AI overview, chapters, key quotes, and selected-text explanations.
+- Build understanding with an AI overview, chapters, key quotes (each with a Chinese translation), and selected-text explanations.
 - Study a sentence, dive deeper into a word, or generate an expression snapshot of the whole video on demand.
+- Select any word, phrase, or sentence in the transcript to save it to your library, complete with an automatic Chinese meaning.
+- Spot what you already saved: saved words get a green checkmark and saved phrases are highlighted green in the transcript.
+- Extend the video's topic with an AI-generated set of related words (with phonetics and Chinese), phrases, and natural spoken expressions.
 - Save words, phrases, sentences, and expressions into a persistent learning library, then review, filter, and export them from a full-screen study page.
 - Keep control of your data with your own API keys, local Chrome storage, and no analytics or telemetry.
 
@@ -18,7 +21,7 @@ YouTube Digest is a bring-your-own-key project installed locally from GitHub. It
 
 You do not need to understand the code or use the command line. Send this message to your coding agent:
 
-> Download or clone this project into a permanent folder I choose, tell me its exact full path, and use that same folder for Chrome's Load unpacked step. If I need a suggestion during this first installation, offer `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows, but do not assume either path. Walk me through installation and setup in simple terms. https://github.com/zarazhangrui/youtube-digest
+> Download or clone this project into a permanent folder I choose, tell me its exact full path, and use that same folder for Chrome's Load unpacked step. If I need a suggestion during this first installation, offer `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows, but do not assume either path. Walk me through installation and setup in simple terms. https://github.com/Morenayya/youtube-digest-english
 
 Your agent should:
 
@@ -36,7 +39,7 @@ Never paste an API key into an AI chat, source file, screenshot, or public messa
 
 If you prefer to do it yourself:
 
-1. Open [github.com/zarazhangrui/youtube-digest](https://github.com/zarazhangrui/youtube-digest).
+1. Open [github.com/Morenayya/youtube-digest-english](https://github.com/Morenayya/youtube-digest-english).
 2. Choose **Code**, then **Download ZIP**.
 3. Choose a permanent folder and unzip the project there. Optional suggestions are `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows. You may use a different folder.
 4. In Chrome, open `chrome://extensions`.
@@ -95,9 +98,9 @@ Word lookup needs no API key. The built-in glossary shows the Chinese meaning in
 1. Open a standard YouTube watch page with captions.
 2. Click the YouTube Digest extension icon to open the side panel.
 3. Read the timestamped transcript, or choose **Original**, **中文**, or **双语**.
-4. Open **Overview** when you want AI-generated chapters and key quotes.
-5. Click a hard word to see its meaning, pronunciation, and level, then save it to your library.
-6. Open **本片学习** to review what this video taught you and generate an expression snapshot.
+4. Open **Overview** when you want AI-generated chapters and key quotes, each quote paired with a Chinese translation.
+5. Click a hard word to see its meaning, pronunciation, and level, then save it to your library, or select any word, phrase, or sentence in the transcript to save it.
+6. Open **本片学习** to review what this video taught you, generate an expression snapshot, or extend the video's topic with related words, phrases, and spoken expressions.
 7. Open **学习库** to filter your saved words, phrases, sentences, and expressions, then export them from the full-screen study page.
 
 ## What works today
@@ -107,6 +110,10 @@ Word lookup needs no API key. The built-in glossary shows the Chinese meaning in
 - Native subtitle tracks returned by Supadata. YouTube Digest prefers English when available, but may show another native language.
 - Original, Simplified Chinese, and aligned bilingual transcript views.
 - AI overviews, selected-text explanations, translation, and automatic note polishing.
+- Bilingual key quotes in the Overview, with an AI Chinese translation for every quote.
+- Select-to-save: mark any word, phrase, or sentence in the transcript to add it to your library with an automatic Chinese meaning.
+- Saved-word marks in the transcript: green checkmarks on saved words and green highlights on saved phrases.
+- Topic extension in **本片学习**: an on-demand set of topic-related words (with phonetics and Chinese), phrases, and natural spoken expressions.
 - Instant word lookup: a built-in glossary shows the Chinese meaning immediately, the free dictionary API adds pronunciation and English definitions, and a free online translation API fills in Chinese for words the glossary misses. An AI deep dive is available on demand.
 - Automatic hard-word highlighting across CET4, CET6, IELTS, and spoken ranges.
 - A persistent learning library of words, phrases, sentences, and expressions with mastery tracking, plus a full-screen study page that filters, searches, and exports to CSV, Markdown, or Anki.

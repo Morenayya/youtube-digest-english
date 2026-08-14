@@ -500,6 +500,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.action === "generateTopicExtension") {
+    handleGenerateTopicExtension(
+      message.transcriptText,
+      message.videoTitle,
+      message.channelName,
+    )
+      .then(sendResponse)
+      .catch((err) => sendResponse({ error: err.message }));
+    return true;
+  }
+
   // Relay messages from side panel to content script
   if (message.action === "relayToContent") {
     debugLog("[YouTube Digest BG] Relay request:", message.payload?.action);
@@ -1103,6 +1114,13 @@ function transcriptTimestampMarkers(transcriptText) {
 }
 
 /**
+ * Upper bound for the expression snapshot list. The prompt asks the model to
+ * return every expression worth learning (up to ~30); this cap keeps a
+ * runaway response from bloating the preview.
+ */
+const EXPRESSION_SNAPSHOT_MAX = 30;
+
+/**
  * Validates the model's expression snapshot against the transcript. Any
  * expression whose timestamp is not within 3 seconds of a real transcript
  * marker is dropped, so hallucinated timestamps never reach the UI.
@@ -1145,7 +1163,7 @@ function normalizeExpressions(parsed, transcriptText) {
       timestamp,
       type: "expression",
     });
-    if (result.length >= 8) break;
+    if (result.length >= EXPRESSION_SNAPSHOT_MAX) break;
   }
   return result;
 }
@@ -1325,7 +1343,7 @@ async function handleGenerateExpressionSnapshot(transcriptText, videoTitle) {
       variables,
     );
     const { text: responseText } = await requestAiCompletion({
-      maxTokens: 1536,
+      maxTokens: 8192,
       responseFormat: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
@@ -1342,6 +1360,108 @@ async function handleGenerateExpressionSnapshot(transcriptText, videoTitle) {
     return {
       success: false,
       error: error.message || "Failed to generate expression snapshot",
+    };
+  }
+}
+
+/**
+ * Whitelists the topic-extension fields the model is allowed to fill, with
+ * bounded lengths, so malformed output cannot reach the UI. Returns null when
+ * nothing usable came back.
+ */
+function normalizeTopicExtension(parsed) {
+  if (!parsed || typeof parsed !== "object") return null;
+  const clean = (value, max) => String(value || "").trim().slice(0, max);
+  const words = (Array.isArray(parsed.words) ? parsed.words : [])
+    .map((w) => {
+      const word = clean(w?.word, 80);
+      if (!word) return null;
+      return {
+        word,
+        phonetic: clean(w?.phonetic, 80),
+        zh: clean(w?.zh, 200),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 40);
+  const phrases = (Array.isArray(parsed.phrases) ? parsed.phrases : [])
+    .map((p) => {
+      const phrase = clean(p?.phrase, 200);
+      if (!phrase) return null;
+      return { phrase, zh: clean(p?.zh, 300) };
+    })
+    .filter(Boolean)
+    .slice(0, 40);
+  const expressions = (Array.isArray(parsed.expressions)
+    ? parsed.expressions
+    : []
+  )
+    .map((e) => {
+      const expression = clean(e?.expression, 300);
+      if (!expression) return null;
+      return {
+        expression,
+        zh: clean(e?.zh, 300),
+        context: clean(e?.context, 300),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 40);
+  if (!words.length && !phrases.length && !expressions.length) return null;
+  return {
+    topic: clean(parsed.topic, 100),
+    topicEn: clean(parsed.topicEn, 100),
+    words,
+    phrases,
+    expressions,
+  };
+}
+
+async function handleGenerateTopicExtension(transcriptText, videoTitle, channelName) {
+  try {
+    const settings = await getSettings();
+    if (!settings.aiApiKey) {
+      return {
+        success: false,
+        error: "NO_AI_KEY",
+        message: "DeepSeek API key not configured. Open YouTube Digest Settings.",
+      };
+    }
+    const text = String(transcriptText || "").trim();
+    if (!text) return { success: false, error: "EMPTY_TRANSCRIPT" };
+    const variables = {
+      transcriptText: text.slice(0, 60000),
+      videoTitle: String(videoTitle || "").trim().slice(0, 500) || "Unknown",
+      channelName: String(channelName || "").trim().slice(0, 300) || "Unknown",
+    };
+    const systemPrompt = await loadPromptSection(
+      "topic-extension.md",
+      "System prompt",
+      variables,
+    );
+    const userPrompt = await loadPromptSection(
+      "topic-extension.md",
+      "User prompt",
+      variables,
+    );
+    const { text: responseText } = await requestAiCompletion({
+      maxTokens: 8192,
+      responseFormat: { type: "json_object" },
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    });
+    const topicExtension = normalizeTopicExtension(parseLooseJson(responseText));
+    if (!topicExtension) {
+      return { success: false, error: "EMPTY_TOPIC_EXTENSION" };
+    }
+    return { success: true, topicExtension };
+  } catch (error) {
+    console.error("[YouTube Digest] Topic extension error:", error);
+    return {
+      success: false,
+      error: error.message || "Failed to generate topic extension",
     };
   }
 }
@@ -1529,6 +1649,7 @@ function validateAndFixTimestamps(analysis, maxSeconds) {
       if (seconds === null || !text) return null;
       return {
         quote: text,
+        zh: safeString(quote?.zh, 3000),
         timestampSeconds: seconds,
         timestamp: formatTimestamp(seconds),
       };
@@ -2125,6 +2246,7 @@ globalThis.__YTD_TRANSLATION_TESTING__ = {
   validateTranscriptBatchRequest,
   normalizeTranslatedSegmentBatch,
   handleTranslateContent,
+  validateAndFixTimestamps,
 };
 
 // Learning handlers are exposed for the repository's Node tests only.
@@ -2133,6 +2255,9 @@ globalThis.__YTD_BACKGROUND_STUDY_TESTING__ = {
   handleDeepDiveWord,
   handleStudySentence,
   handleGenerateExpressionSnapshot,
+  EXPRESSION_SNAPSHOT_MAX,
+  normalizeTopicExtension,
+  handleGenerateTopicExtension,
   handleSaveNote,
   handleGetNotes,
   handleDeleteNote,

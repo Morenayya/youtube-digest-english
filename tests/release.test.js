@@ -20,7 +20,7 @@ test("manifest uses minimized install-time permissions", () => {
     manifest.host_permissions.includes("https://api.mymemory.translated.net/*"),
   );
   assert.equal(Object.hasOwn(manifest, "optional_host_permissions"), false);
-  assert.equal(manifest.version, "1.3.0");
+  assert.equal(manifest.version, "1.4.0");
 });
 
 test("release copy documents current scope without em dashes", () => {
@@ -267,6 +267,7 @@ test("published prompt files contain runtime sections", () => {
     "prompts/analysis.md": ["System prompt", "User prompt"],
     "prompts/explain.md": ["System prompt", "User prompt"],
     "prompts/note-cleanup.md": ["System prompt", "User prompt"],
+    "prompts/topic-extension.md": ["System prompt", "User prompt"],
     "prompts/translation.md": [
       "Shared base rules",
       "Chinese rules",

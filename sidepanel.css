@@ -539,6 +539,17 @@ body {
   margin-right: 4px;
 }
 
+/* Chinese translation below the English quote (中英对照) */
+.quote-zh {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
 .quote-meta {
   display: flex;
   align-items: center;
@@ -1039,6 +1050,29 @@ body {
   z-index: 1000;
   transform: translateX(-50%);
   animation: fadeIn 0.15s ease;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.selection-save-btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.2px;
+  padding: 9px 16px;
+  background: #2f7d5a;
+  color: white;
+  border: none;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(47, 125, 90, 0.35);
+  transition: all 0.18s ease;
+}
+
+.selection-save-btn:hover {
+  background: #256b4c;
+  transform: scale(1.05);
 }
 
 .explain-btn {
@@ -1242,6 +1276,57 @@ body {
    graded level colors or the hard-word background. */
 .ytd-word--general {
   border-bottom: 1.5px dashed rgba(130, 120, 105, 0.65);
+}
+
+/* Saved-library marks: a green checkmark on saved words and a whole-phrase
+   green highlight, each with a small "已收藏" tooltip on hover. The checkmark
+   is a CSS pseudo-element so it never pollutes the DOM text content that the
+   lookup popup reads. Placed after the level rules so the saved green wins
+   over the difficulty styling. */
+.ytd-word--saved {
+  border-radius: 3px;
+  background: rgba(47, 125, 90, 0.12);
+  border-bottom: 1.5px solid rgba(47, 125, 90, 0.55);
+}
+
+.ytd-word--saved::after {
+  content: "✓";
+  margin-left: 1px;
+  font-size: 0.72em;
+  line-height: 1;
+  color: #2f7d5a;
+  font-weight: 700;
+  vertical-align: super;
+}
+
+.ytd-saved-phrase {
+  border-radius: 4px;
+  background: rgba(47, 125, 90, 0.16);
+  border-bottom: 1.5px solid rgba(47, 125, 90, 0.55);
+  padding: 0 1px;
+}
+
+.ytd-word--saved,
+.ytd-saved-phrase {
+  position: relative;
+}
+
+.ytd-word--saved:hover::before,
+.ytd-saved-phrase:hover::after {
+  content: "已收藏";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(30, 35, 45, 0.94);
+  color: #fff;
+  font: 600 10.5px/1.4 var(--font-body);
+  letter-spacing: 0.3px;
+  z-index: 20;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 /* Level pills (lookup popup + library rows) */
@@ -1553,6 +1638,17 @@ body {
   font-size: 10.5px;
   color: var(--text-muted);
   flex-shrink: 0;
+}
+
+/* Topic extension section below the expression snapshot */
+.topic-section {
+  margin-top: 22px;
+}
+
+.topic-group-title {
+  font: 700 11.5px/1.4 var(--font-body);
+  color: var(--accent);
+  margin: 10px 0 2px;
 }
 
 /* Library item rows */

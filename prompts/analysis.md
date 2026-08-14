@@ -26,6 +26,8 @@ The quotes should be exactly what the speaker said, but clean up:
 - Repeated words from stuttering
 Keep the speaker's voice and word choices intact — just polish for readability.
 
+For EACH quote, also write a natural, idiomatic Chinese translation (`zh`). Capture the meaning and tone, not a literal word-for-word rendering — it should read like a real Chinese speaker would say it. Keep it colloquial.
+
 IMPORTANT: Use the video title and description as context to:
 - Correctly spell people's names, company names, and proper nouns
 - Fix transcription errors for technical terms or jargon
@@ -64,7 +66,7 @@ Output JSON (no markdown fences):
     {"title": "Title", "timestamp": "0:00", "timestampSeconds": 0, "summary": "What this section covers"}
   ],
   "keyQuotes": [
-    {"quote": "Exact quote from transcript", "timestamp": "2:30", "timestampSeconds": 150}
+    {"quote": "Exact quote from transcript", "zh": "这句金句的中文翻译", "timestamp": "2:30", "timestampSeconds": 150}
   ],
   "keyMoments": [0, 150, 300]
 }

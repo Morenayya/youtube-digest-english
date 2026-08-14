@@ -358,7 +358,7 @@ test("all AI product requests use DeepSeek non-thinking and JSON behavior", asyn
   const backgroundSource = read("background.js");
   assert.equal(
     (backgroundSource.match(/await requestAiCompletion\(\{/g) || []).length,
-    7,
+    8,
   );
   assert.doesNotMatch(backgroundSource, /disableThinking/);
   for (const callPath of [
@@ -369,6 +369,7 @@ test("all AI product requests use DeepSeek non-thinking and JSON behavior", asyn
     "handleDeepDiveWord",
     "handleStudySentence",
     "handleGenerateExpressionSnapshot",
+    "handleGenerateTopicExtension",
   ]) {
     assert.match(
       backgroundSource,
@@ -596,4 +597,38 @@ test("Chinese prompt preserves natural bilingual-learning style rules", () => {
   assert.match(prompt, /Use 你, never 您/);
   assert.match(prompt, /spaces between Chinese and adjacent English words or digits/);
   assert.match(prompt, /source-language `text`/);
+});
+
+test("validateAndFixTimestamps carries the Chinese quote translation through", () => {
+  const testing = loadBackgroundHelpers();
+  const analysis = {
+    chapters: [{ title: "Intro", summary: "S", timestampSeconds: 0 }],
+    keyQuotes: [
+      {
+        quote: "It was no big deal, honestly",
+        zh: "其实这真没什么大不了的。",
+        timestampSeconds: 150,
+      },
+      { quote: "No zh on this one", timestampSeconds: 40 },
+      { quote: "No timestamp, dropped", zh: "应被丢弃" },
+    ],
+    keyMoments: [0, 150],
+  };
+  const fixed = testing.validateAndFixTimestamps(analysis, 1000);
+  const quotes = fixed.keyQuotes;
+  // Sorted ascending by seconds: 40s first, 150s second; no-timestamp dropped.
+  assert.equal(quotes.length, 2);
+  assert.equal(quotes[0].quote, "No zh on this one");
+  assert.equal(quotes[0].zh, "");
+  assert.equal(quotes[0].timestamp, "0:40");
+  assert.equal(quotes[1].quote, "It was no big deal, honestly");
+  assert.equal(quotes[1].zh, "其实这真没什么大不了的。");
+  assert.equal(quotes[1].timestamp, "2:30");
+  assert.equal(fixed.chapters.length, 1);
+});
+
+test("analysis prompt asks for a Chinese translation of every quote", () => {
+  const prompt = read("prompts/analysis.md");
+  assert.match(prompt, /"zh": "这句金句的中文翻译"/);
+  assert.match(prompt, /natural, idiomatic Chinese translation/);
 });
